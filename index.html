@@ -56,51 +56,32 @@ a{color:inherit}
 .cond{font-family:"Anton","Switzer",sans-serif;font-weight:400;text-transform:uppercase}
 h1,h2,h3{margin:0;line-height:.95}
 button,input,textarea{min-height:44px}
-/* ---------- loader: Two26 style — pink screen; FIRST a flat orange/black laptop
-   DROPS from the top of the screen and lands on the straight orange line with a
-   small bounce; only once it has landed is the full name DRAWN letter by letter,
-   left to right: each letter's outline is written first (clipped stroke sweep),
-   then the letter fills solid. DROP, then START, then DIGITAL — only when the
-   whole name "DROP START DIGITAL" stands complete does the loader fade and the
-   site open ---------- */
-#loader{position:fixed;inset:0;z-index:300;background:var(--pink);display:flex;align-items:center;justify-content:center;animation:loaderfade .5s ease 4.15s forwards}
-.l-stage{text-align:center;color:var(--accent);font-family:"Anton",sans-serif;text-transform:uppercase;padding:0 12px}
-/* the landing strip: the line itself plus the laptop that falls onto it.
-   The laptop is absolutely positioned so its base rests exactly on the
-   line's top edge; the strip keeps the same centred width and the same
-   gap under it that the line always had */
-.l-drop{position:relative;width:min(76vw,540px);margin:0 auto clamp(14px,2.5vw,26px)}
-.l-line{display:block;width:100%;height:7px;border-radius:99px;background:var(--accent);transform-origin:left center;animation:lline .45s cubic-bezier(.22,1,.36,1) both}
-@keyframes lline{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-/* the laptop: falls from well above the screen, accelerating, hits the line
-   at ~52% with a tiny squash, bounces twice (smaller each time) and settles
-   sitting on the line while the name draws underneath it */
-.l-laptop{position:absolute;left:50%;bottom:7px;width:clamp(104px,24vw,164px);height:auto;transform:translate(-50%,-78vh);animation:ldrop .98s linear .05s both;filter:drop-shadow(0 10px 14px rgba(0,0,0,.16))}
-@keyframes ldrop{
-  0%{transform:translate(-50%,-78vh) rotate(-5deg);animation-timing-function:cubic-bezier(.55,.06,.85,.5)}
-  52%{transform:translate(-50%,0) rotate(0deg) scale(1.07,.9);animation-timing-function:cubic-bezier(.22,1,.36,1)}
-  66%{transform:translate(-50%,-30px) rotate(1.5deg) scale(1,1);animation-timing-function:cubic-bezier(.55,.06,.85,.5)}
-  80%{transform:translate(-50%,0) rotate(0deg) scale(1.04,.94);animation-timing-function:cubic-bezier(.22,1,.36,1)}
-  90%{transform:translate(-50%,-11px) rotate(-.5deg) scale(1,1);animation-timing-function:cubic-bezier(.55,.06,.85,.5)}
-  100%{transform:translate(-50%,0) rotate(0deg) scale(1,1)}
-}
-/* two short impact ticks flash either side of the laptop the moment it lands */
-.l-tick{position:absolute;bottom:12px;width:26px;height:5px;border-radius:99px;background:var(--accent);opacity:0;animation:ltick .4s ease-out .56s both}
-.l-tick.tl{left:calc(50% - clamp(104px,24vw,164px)/2 - 40px);transform:rotate(24deg)}
-.l-tick.tr{right:calc(50% - clamp(104px,24vw,164px)/2 - 40px);transform:rotate(-24deg)}
-@keyframes ltick{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
-.l-wline{display:flex;justify-content:center;font-size:clamp(54px,12.5vw,124px);line-height:1.04}
-.ll{position:relative;display:inline-block;color:transparent;animation:lfill .35s ease forwards;animation-delay:calc(var(--d) + .3s)}
-.ll::before{content:attr(data-l);position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:2.5px var(--accent);clip-path:inset(0 100% 0 0);animation:lclip .38s linear forwards;animation-delay:var(--d)}
-@keyframes lclip{to{clip-path:inset(0 0 0 0)}}
-@keyframes lfill{to{color:var(--accent)}}
+/* ---------- loader: light pencil intro — a pencil sweeps across and writes
+   "DropStart Digital", an orange line underlines it, then the loader fades
+   and the site opens. This replaces the old laptop-drop loader, whose
+   letter-by-letter clip-path draws and drop-shadow filter repainted on the
+   main thread every frame and froze on slow phones. Everything here is
+   transform + opacity only (GPU-composited), so it stays smooth even while
+   the page is busy loading, and the whole intro is done in ~2.6s. ------- */
+#loader{position:fixed;inset:0;z-index:300;background:var(--pink);display:flex;align-items:center;justify-content:center;animation:loaderfade .45s ease 2.15s forwards}
+.l-stage{text-align:center;color:var(--accent);font-family:"Anton",sans-serif;padding:0 12px}
+.pw-box{position:relative;display:inline-block}
+.pw-word{display:block;font-size:clamp(34px,9.5vw,92px);line-height:1.05;letter-spacing:.01em;white-space:nowrap}
+/* the cover: a pink panel over the word that shrinks toward the right edge,
+   uncovering the letters left to right exactly as if they were being written */
+.pw-cover{position:absolute;inset:-8% -3% -16% 0;background:var(--pink);transform-origin:right center;animation:pwwrite 1.45s cubic-bezier(.45,.02,.35,1) .2s both}
+@keyframes pwwrite{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+/* the pencil track spans the word's full width, so translateX(100%) carries
+   the pencil exactly from the first letter to the last, riding the edge of
+   the reveal; the pencil itself wiggles like a hand writing */
+.pw-track{position:absolute;left:-4px;bottom:-13px;width:100%;height:0;animation:pwmove 1.45s cubic-bezier(.45,.02,.35,1) .2s both}
+.pw-pencil{position:absolute;left:0;bottom:0;width:clamp(40px,10vw,58px);height:auto;transform-origin:12% 88%;animation:pwwig .29s ease-in-out .2s 5 alternate}
+@keyframes pwmove{0%{transform:translate(0,0)}25%{transform:translate(25%,-3px)}50%{transform:translate(50%,0)}75%{transform:translate(75%,-3px)}100%{transform:translate(100%,0)}}
+@keyframes pwwig{from{transform:rotate(-7deg)}to{transform:rotate(3deg)}}
+/* the orange line the pencil leaves under the finished word */
+.pw-line{display:block;height:6px;border-radius:99px;background:var(--accent);margin-top:clamp(14px,2.5vw,22px);transform-origin:left center;animation:pwline .35s cubic-bezier(.22,1,.36,1) 1.68s both}
+@keyframes pwline{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes loaderfade{to{opacity:0;visibility:hidden}}
-/* NO full-screen wipe after the loader any more: the old diagonal orange
-   wipe swept in and covered the WHOLE screen solid orange for over a
-   second, and on a slow phone its animation stalled with the orange
-   panel sitting on top of everything — the "loader hangs on an orange
-   screen" the owner kept reporting. The loader now fades straight onto
-   the hero (loaderfade above); nothing covers the screen after it. */
 /* ---------- top bar: Two26 style ---------- */
 /* solid background + a hard bottom border: when the reader scrolls back up,
    the bar sits OVER the page edge like a lid — no text ever shows through
@@ -652,15 +633,12 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
 <body>
 <div id="loader" aria-hidden="true">
   <div class="l-stage">
-    <div class="l-drop">
-      <svg class="l-laptop" viewBox="0 0 200 132" aria-hidden="true" focusable="false"><rect x="31" y="6" width="138" height="90" rx="9" fill="#000"/><rect x="39" y="14" width="122" height="74" rx="4" fill="#FBEEE8"/><path d="M74 38 L56 51 L74 64" fill="none" stroke="#FF5400" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M126 38 L144 51 L126 64" fill="none" stroke="#FF5400" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M106 34 L94 68" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round"/><rect x="39" y="76" width="34" height="5" rx="2.5" fill="#FFB894"/><rect x="39" y="14" width="122" height="74" rx="4" fill="none" stroke="#000" stroke-width="2" opacity=".14"/><path d="M14 104 L186 104 L197 121 Q199 128 191 128 L9 128 Q1 128 3 121 Z" fill="#FF5400" stroke="#000" stroke-width="3" stroke-linejoin="round"/><path d="M84 104 L116 104 L111 112 L89 112 Z" fill="#000"/></svg>
-      <span class="l-tick tl" aria-hidden="true"></span>
-      <span class="l-tick tr" aria-hidden="true"></span>
-      <span class="l-line" aria-hidden="true"></span>
+    <div class="pw-box">
+      <span class="pw-word">DropStart Digital</span>
+      <span class="pw-cover" aria-hidden="true"></span>
+      <span class="pw-track" aria-hidden="true"><svg class="pw-pencil" viewBox="0 0 60 60" focusable="false"><polygon points="15,37 41,11 49,19 23,45" fill="#FF5400" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/><polygon points="4,56 15,37 23,45" fill="#F3C48D" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/><polygon points="4,56 9.5,46.5 13.5,50.5" fill="#141414"/><polygon points="41,11 44.5,7.5 52.5,15.5 49,19" fill="#C9CDD2" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/><polygon points="44.5,7.5 47.5,4.5 55.5,12.5 52.5,15.5" fill="#F2A7BB" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/></svg></span>
     </div>
-    <div class="l-wline"><span class="ll" style="--d:1.35s" data-l="D">D</span><span class="ll" style="--d:1.48s" data-l="R">R</span><span class="ll" style="--d:1.61s" data-l="O">O</span><span class="ll" style="--d:1.74s" data-l="P">P</span></div>
-    <div class="l-wline"><span class="ll" style="--d:1.87s" data-l="S">S</span><span class="ll" style="--d:2.00s" data-l="T">T</span><span class="ll" style="--d:2.13s" data-l="A">A</span><span class="ll" style="--d:2.26s" data-l="R">R</span><span class="ll" style="--d:2.39s" data-l="T">T</span></div>
-    <div class="l-wline"><span class="ll" style="--d:2.52s" data-l="D">D</span><span class="ll" style="--d:2.65s" data-l="I">I</span><span class="ll" style="--d:2.78s" data-l="G">G</span><span class="ll" style="--d:2.91s" data-l="I">I</span><span class="ll" style="--d:3.04s" data-l="T">T</span><span class="ll" style="--d:3.17s" data-l="A">A</span><span class="ll" style="--d:3.30s" data-l="L">L</span></div>
+    <span class="pw-line" aria-hidden="true"></span>
   </div>
 </div>
 <script>
@@ -674,8 +652,8 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
   var l=document.getElementById('loader'); if(!l) return;
   var t0=Date.now();
   function kill(){ if(l && l.parentNode) l.parentNode.removeChild(l); }
-  setTimeout(kill,5150);
-  function early(){ if(Date.now()-t0>4250) kill(); }
+  setTimeout(kill,2900);
+  function early(){ if(Date.now()-t0>2350) kill(); }
   window.addEventListener('touchstart',early,{passive:true});
   window.addEventListener('wheel',early,{passive:true});
   window.addEventListener('keydown',early);
@@ -1205,7 +1183,7 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
 <script>
 (function(){
   var l=document.getElementById('loader');
-  setTimeout(function(){ if(l) l.remove(); },5050);
+  setTimeout(function(){ if(l) l.remove(); },2800);
 })();
 (function(){
   ['curveTrack','stripTrack'].forEach(function(id){ var t=document.getElementById(id); if(t) t.innerHTML+=t.innerHTML; });
