@@ -152,16 +152,23 @@ header .wrap{padding-left:clamp(28px,4.5vw,60px);padding-right:clamp(28px,4.5vw,
 .hero{padding:44px 0 0;text-align:center;position:relative}
 .hero-stage{position:relative;max-width:1200px;margin:0 auto;padding:0 8px}
 .hero h1{font-family:"Anton",sans-serif;font-weight:400;font-size:clamp(72px,13.5vw,215px);line-height:.9;letter-spacing:.005em;color:var(--accent);text-transform:uppercase}
-.hero h1 .line{display:block;overflow:hidden}
+/* the entrance NEVER hides the headline: lines start fully visible and
+   only rise 16px — the old masked rise (translateY(110%) inside
+   overflow:hidden) left the whole headline invisible whenever the
+   animation stalled on a real phone, with the pills floating over a
+   blank stage (user screenshots, Netlify, 28 Nov) */
+.hero h1 .line{display:block}
 .hero h1 .line>span{display:block;animation:risein .9s cubic-bezier(.22,1,.36,1) both}
 .hero h1 .line:nth-child(2)>span{animation-delay:.12s}
 .hero h1 .line:nth-child(3)>span{animation-delay:.24s}
-@keyframes risein{from{transform:translateY(110%)}to{transform:none}}
+@keyframes risein{from{transform:translateY(16px)}to{transform:none}}
 .bpill{position:absolute;z-index:3;background:var(--ink);color:var(--white);font-weight:500;font-size:clamp(.86rem,1.6vw,1.08rem);padding:13px 30px;border-radius:999px;white-space:nowrap;box-shadow:0 10px 24px rgba(0,0,0,.14);animation:pillin .6s cubic-bezier(.22,1,.36,1) both,floaty 7s ease-in-out infinite}
 .bpill.p1{top:27%;left:59%;transform:rotate(-4deg);animation-delay:.55s,1.3s}
 .bpill.p2{top:63%;left:2%;transform:rotate(-5deg);animation-delay:.7s,1.3s}
 .bpill.p3{top:97%;right:4%;transform:rotate(3deg);animation-delay:.85s,1.3s}
-@keyframes pillin{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+/* no opacity in the pill entrance either: a stalled animation must
+   never leave the pills invisible — worst case they sit slightly small */
+@keyframes pillin{from{scale:.7}to{scale:1}}
 @keyframes floaty{0%,100%{margin-top:0}50%{margin-top:-9px}}
 @media(max-width:640px){
   .hero{padding-left:14px;padding-right:14px}
@@ -190,8 +197,17 @@ header .wrap{padding-left:clamp(28px,4.5vw,60px);padding-right:clamp(28px,4.5vw,
 /* the walkers are NEVER cropped: the frame sits at exactly the width of
    the illustration box, so both figures show in full — heads, placards
    and stepping legs — the way they do in the reference */
-.walk-bob{position:relative;aspect-ratio:2640/864;animation:walkbob .9s ease-in-out infinite;width:100%;margin-left:0}
+/* the first frame is ALSO the box's background: if the frame whose
+   slot is showing has not downloaded yet on a slow connection, the
+   pair still stands there (as the still first frame) instead of an
+   empty box with only the orange loops — the rings-only hero in the
+   user's Netlify screenshots came from exactly that gap */
+.walk-bob{position:relative;aspect-ratio:2640/864;animation:walkbob .9s ease-in-out infinite;width:100%;margin-left:0;background:url("assets/hero-walk-a.webp") 50% 50%/cover no-repeat}
 .walk-bob .frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0}
+/* and the first frame's own base state is visible: its keyframes take
+   over while the cycle runs, but if the cycle never starts the pair
+   is simply standing still, never absent */
+.walk-bob .frame.f-wa{opacity:1}
 /* phones: the panorama's figures live in its centre third, so shown
    full-width they shrink to a small pair in a wide empty strip. Like
    the reference on mobile, the frame tightens to ~1.25:1 there and
@@ -313,17 +329,21 @@ html.reduced-motion .opill{opacity:1;transform:rotate(var(--rot,0deg))}
 .svc2{position:relative;z-index:1;padding:clamp(104px,10.5vw,158px) 0}
 /* a service does not exist until the pencil line reaches it: name, illustration
    and bubble all stay hidden, then the row rises in, the illustration pops to
-   full size, and the bubble follows a beat later (JS adds .lit, see script) */
-.js .svc2{opacity:0;transform:translateY(22px);transition:opacity .55s ease,transform .55s cubic-bezier(.22,1,.36,1)}
-.js .svc2.lit{opacity:1;transform:none}
-.js .svc2 .sv{transform:scale(.5) rotate(-8deg);transform-origin:center;transition:transform .55s cubic-bezier(.34,1.56,.64,1) .12s}
-.js .svc2.lit .sv{transform:none}
-.js .svc2 .svc-bub{opacity:0;transition:opacity .5s ease .3s}
-.js .svc2.lit .svc-bub{opacity:1}
+   full size, and the bubble follows a beat later (JS adds .lit, see script).
+   The hiding is gated on .svc-on, a class the SERVICES SCRIPT adds to <html>
+   when it starts — same rule as the .rv reveals: the code that un-hides a
+   row is the only code allowed to hide it, so a failed script can never
+   leave the whole services section blank */
+.svc-on .svc2{opacity:0;transform:translateY(22px);transition:opacity .55s ease,transform .55s cubic-bezier(.22,1,.36,1)}
+.svc-on .svc2.lit{opacity:1;transform:none}
+.svc-on .svc2 .sv{transform:scale(.5) rotate(-8deg);transform-origin:center;transition:transform .55s cubic-bezier(.34,1.56,.64,1) .12s}
+.svc-on .svc2.lit .sv{transform:none}
+.svc-on .svc2 .svc-bub{opacity:0;transition:opacity .5s ease .3s}
+.svc-on .svc2.lit .svc-bub{opacity:1}
 html.reduced-motion .svc2{opacity:1!important;transform:none!important}
 html.reduced-motion .svc2 .sv{transform:none!important}
 html.reduced-motion .svc2 .svc-bub{opacity:1!important}
-@media (prefers-reduced-motion: reduce){.js .svc2{opacity:1;transform:none}.js .svc2 .sv{transform:none}.js .svc2 .svc-bub{opacity:1}}
+@media (prefers-reduced-motion: reduce){.svc-on .svc2{opacity:1;transform:none}.svc-on .svc2 .sv{transform:none}.svc-on .svc2 .svc-bub{opacity:1}}
 .svc-name{font-family:"Anton",sans-serif;font-weight:400;font-size:clamp(36px,5.4vw,80px);line-height:1.04;letter-spacing:.01em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;flex-wrap:wrap;gap:.04em .3em;margin:0}
 .svc-name .sv{width:clamp(88px,11vw,140px);height:auto;flex:none}
 .svc2.alt{text-align:right}
@@ -601,10 +621,17 @@ html.reduced-motion .strip-track{animation:none}
 html.reduced-motion .frame{opacity:0!important;animation:none!important}
 html.reduced-motion .frame.f-wa{opacity:1!important}
 @media (prefers-reduced-motion: reduce){.frame{opacity:0!important}.frame.f-wa{opacity:1!important}#wipe{display:none}}
-.js .rv{opacity:0;transform:translateY(24px);transition:opacity .56s cubic-bezier(.22,1,.36,1),transform .56s cubic-bezier(.22,1,.36,1)}
-.js .rv.in{opacity:1;transform:none}
+/* reveal-on-scroll hiding is OPT-IN BY THE REVEAL SCRIPT ITSELF: it
+   adds .rv-on to <html> only when it is alive and has set up both the
+   observer and its timed rescue. The old rule hid .rv behind the head
+   script's .js class — if the main script then failed on a visitor's
+   phone, every .rv section stayed invisible forever (blank screens in
+   the user's Netlify screenshots). No script, no hiding: content
+   simply stands on the page. */
+.rv-on .rv{opacity:0;transform:translateY(24px);transition:opacity .56s cubic-bezier(.22,1,.36,1),transform .56s cubic-bezier(.22,1,.36,1)}
+.rv-on .rv.in{opacity:1;transform:none}
 html.reduced-motion *,html.reduced-motion *::before,html.reduced-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-html.reduced-motion .rv,html.reduced-motion .js .rv{opacity:1;transform:none}
+html.reduced-motion .rv,html.reduced-motion .rv-on .rv{opacity:1;transform:none}
 html.reduced-motion .curve-track{animation:none}
 html.reduced-motion .about-big .w{color:var(--ink)}
 html.reduced-motion .about-track{height:auto}
@@ -612,7 +639,7 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
-  .rv,.js .rv{opacity:1;transform:none}
+  .rv,.rv-on .rv{opacity:1;transform:none}
   #loader{display:none}
   .about-big .w{color:var(--ink)}
   .about-track{height:auto}
@@ -695,10 +722,10 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
       <span class="loop l"></span><span class="loop r"></span>
       <div class="walk-bob">
         <img decoding="async" class="frame f-wa" fetchpriority="high" src="assets/hero-walk-a.webp" alt="" width="2640" height="864" />
-        <img decoding="async" class="frame f-wm" src="assets/hero-walk-mid.webp" alt="" width="2640" height="864" loading="lazy" />
-        <img decoding="async" class="frame f-wb" src="assets/hero-walk-b.webp" alt="" width="2640" height="864" loading="lazy" />
-        <img decoding="async" class="frame f-oa" src="assets/hero-walk-outline-a.webp" alt="" width="2640" height="864" loading="lazy" />
-        <img decoding="async" class="frame f-ob" src="assets/hero-walk-outline-b.webp" alt="" width="2640" height="864" loading="lazy" />
+        <img decoding="async" class="frame f-wm" src="assets/hero-walk-mid.webp" alt="" width="2640" height="864" />
+        <img decoding="async" class="frame f-wb" src="assets/hero-walk-b.webp" alt="" width="2640" height="864" />
+        <img decoding="async" class="frame f-oa" src="assets/hero-walk-outline-a.webp" alt="" width="2640" height="864" />
+        <img decoding="async" class="frame f-ob" src="assets/hero-walk-outline-b.webp" alt="" width="2640" height="864" />
       </div>
     </div>
   </div>
@@ -1225,6 +1252,9 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
   });
 })();
 (function(){
+  /* opt-in first: only now that this script is alive — observer and
+     timed rescue both set up below — may .rv elements hide at all */
+  document.documentElement.classList.add('rv-on');
   var els=document.querySelectorAll('.rv');
   function allIn(){ els.forEach(function(e){ e.classList.add('in'); }); }
   setTimeout(allIn,1500);
@@ -1295,6 +1325,50 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
     if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
     playTick();
   }
+  /* PIN FALLBACK — the blank-screen insurance. The pin normally sticks
+     with CSS position:sticky, but sticky silently dies whenever any
+     ancestor becomes a scroll container (this page's overflow-x rules
+     have killed it before, and a phone browser that drops the clip
+     value revives the hidden fallback) — the statement then scrolls
+     away in flow and its 480vh track becomes screens of nothing, the
+     exact blank page in the user's Netlify screenshots. So every
+     update() checks the pin's real position: while the track straddles
+     the top of the screen a working pin sits at rect.top 0; if it has
+     scrolled up with the page instead, this script takes over — the
+     pin goes absolute inside the track and is translated by the same
+     scroll math the fill uses, frame by frame, for the rest of the
+     visit. On browsers where sticky works the check never triggers
+     and nothing changes. */
+  var pinFallback=false;
+  function pinCheck(){
+    if(!track || !pin) return;
+    if(feedbackReduced()){
+      /* reduced motion flattens the pin via CSS — hand the element back
+         if the fallback had taken it over, so no inline style fights it */
+      if(pinFallback){
+        pinFallback=false;
+        pin.style.position=''; pin.style.top=''; pin.style.left=''; pin.style.right=''; pin.style.transform='';
+        track.style.position='';
+      }
+      return;
+    }
+    var total=track.offsetHeight - pin.offsetHeight;
+    if(total <= 0) return;
+    var tr=track.getBoundingClientRect();
+    if(pinFallback){
+      var y=Math.max(0, Math.min(total, -tr.top));
+      pin.style.transform='translateY(' + y + 'px)';
+      return;
+    }
+    var pr=pin.getBoundingClientRect();
+    if(tr.top < -4 && tr.bottom > pin.offsetHeight + 4 && pr.top < -4){
+      pinFallback=true;
+      track.style.position='relative';
+      pin.style.position='absolute';
+      pin.style.top='0'; pin.style.left='0'; pin.style.right='0';
+      pin.style.transform='translateY(' + Math.max(0, Math.min(total, -tr.top)) + 'px)';
+    }
+  }
   function update(){
     if(document.documentElement.classList.contains('reduced-motion')){
       spans.forEach(function(s){ s.classList.add('on'); s.classList.remove('mid'); });
@@ -1303,6 +1377,7 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
       return;
     }
     if(!track || !pin) return;
+    pinCheck();
     /* progress 0 at the moment the pin sticks (the track's top reaches
        the top of the screen — the statement fully arrived, all peach)
        and 1 when the track's scroll is used up and the pin is about to
@@ -1481,6 +1556,9 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
   var svg=wrap.querySelector('.svc-line');
   var prog=document.getElementById('svcProg'), ball=document.getElementById('svcBall'), pen=document.getElementById('svcPen');
   if(!svg || !prog) return;
+  /* opt-in: rows may only hide (until the line reaches them) because
+     this script is running and will light them — see .svc-on in CSS */
+  document.documentElement.classList.add('svc-on');
   var base=svg.querySelector('.base');
   var rows=wrap.querySelectorAll('.svc2');
   var NS='http://www.w3.org/2000/svg';
