@@ -95,11 +95,12 @@ button,input,textarea{min-height:44px}
 @keyframes lclip{to{clip-path:inset(0 0 0 0)}}
 @keyframes lfill{to{color:var(--accent)}}
 @keyframes loaderfade{to{opacity:0;visibility:hidden}}
-/* diagonal orange wipe: sweeps in over the finished loader, covers the screen
-   (skewed edges leave pale triangles at the corners), then sweeps off to reveal
-   the hero already in place — Two26's loader-to-home transition */
-#wipe{position:fixed;top:-6%;bottom:-6%;left:-16%;width:132%;background:var(--accent);z-index:250;pointer-events:none;transform:translateX(-135%) skewX(-9deg);animation:wipeanim 4.6s cubic-bezier(.72,0,.28,1) .85s forwards}
-@keyframes wipeanim{0%,54%{transform:translateX(-135%) skewX(-9deg)}68%,79%{transform:translateX(0) skewX(-9deg)}93%,100%{transform:translateX(135%) skewX(-9deg);visibility:hidden}}
+/* NO full-screen wipe after the loader any more: the old diagonal orange
+   wipe swept in and covered the WHOLE screen solid orange for over a
+   second, and on a slow phone its animation stalled with the orange
+   panel sitting on top of everything — the "loader hangs on an orange
+   screen" the owner kept reporting. The loader now fades straight onto
+   the hero (loaderfade above); nothing covers the screen after it. */
 /* ---------- top bar: Two26 style ---------- */
 /* solid background + a hard bottom border: when the reader scrolls back up,
    the bar sits OVER the page edge like a lid — no text ever shows through
@@ -621,7 +622,7 @@ html.reduced-motion .strip-track{animation:none}
 /* ---------- motion ---------- */
 html.reduced-motion .frame{opacity:0!important;animation:none!important}
 html.reduced-motion .frame.f-wa{opacity:1!important}
-@media (prefers-reduced-motion: reduce){.frame{opacity:0!important}.frame.f-wa{opacity:1!important}#wipe{display:none}}
+@media (prefers-reduced-motion: reduce){.frame{opacity:0!important}.frame.f-wa{opacity:1!important}}
 /* reveal-on-scroll hiding is OPT-IN BY THE REVEAL SCRIPT ITSELF: it
    adds .rv-on to <html> only when it is alive and has set up both the
    observer and its timed rescue. The old rule hid .rv behind the head
@@ -662,7 +663,6 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
     <div class="l-wline"><span class="ll" style="--d:2.52s" data-l="D">D</span><span class="ll" style="--d:2.65s" data-l="I">I</span><span class="ll" style="--d:2.78s" data-l="G">G</span><span class="ll" style="--d:2.91s" data-l="I">I</span><span class="ll" style="--d:3.04s" data-l="T">T</span><span class="ll" style="--d:3.17s" data-l="A">A</span><span class="ll" style="--d:3.30s" data-l="L">L</span></div>
   </div>
 </div>
-<div id="wipe" aria-hidden="true"></div>
 <script>
 /* loader failsafe, placed directly under the loader on purpose: it runs the
    moment this part of the page arrives, long before the main scripts at the
@@ -747,7 +747,7 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
         <div class="wrap">
           <p class="label-c rv">A bit about us</p>
           <div class="about-stage rv">
-            <p class="about-big" id="aboutBig">We believe good work needs focus. That&rsquo;s why we keep our team small and our involvement high — the people you talk to are the people who design and build it. We build websites and apps from scratch, or make the ones you have better.</p>
+            <p class="about-big" id="aboutBig">We believe good work needs focus. That&rsquo;s why we keep our team small and our involvement high, because the people you talk to are the people who design and build it. We build websites and apps from scratch, or make the ones you have better.</p>
             <span class="opill o1">Professional overthinkers</span>
             <span class="opill o2">Nerding out on code</span>
             <span class="opill o3">Allergic to generic</span>
@@ -1714,14 +1714,16 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
       if(r.top < vh*0.85 && r.bottom > 0) row.classList.add('lit');
     });
   }
-  /* CAPPED CREEP, at the pace measured from the reference video: the
-     drawn point moves toward its target at one fixed slow rate — about
-     9% of the whole line per second, roughly one service per second —
-     however fast the reader scrolls. A hard flick down the page moves
-     the target a long way but advances the pencil only a little; it
-     keeps drawing, service by service. While the section is off screen
-     the point rests at its target unseen, so it is never wrong when
-     the section arrives; under reduced motion it simply sits complete. */
+  /* THE PENCIL RIDES WITH THE SCROLL: the drawn point now tracks its
+     target directly, closing the whole gap within a frame or two, so
+     the pencil and the drawn line are always exactly where the reader
+     is. The old CAPPED CREEP (a fixed 9% of the line per second,
+     however fast the reader scrolled) is gone — on a phone it left
+     the pencil stranded near the top of the section while the screen
+     scrolled away below it, which is the bug the owner reported.
+     While the section is off screen the point rests at its target
+     unseen, so it is never wrong when the section arrives; under
+     reduced motion it simply sits complete. */
   function tick(now){
     if(!built) build();
     var target=computeTarget();
@@ -1733,9 +1735,12 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
       else{
         if(lastT===null) lastT=now;
         var dt=Math.min(0.05, (now-lastT)/1000);
-        var step=0.09*dt, diff=target-cur;
-        if(Math.abs(diff)<=step) cur=target;
-        else cur+=(diff>0 ? step : -step);
+        var diff=target-cur;
+        /* one short glide step, never a lag: at frame rate this closes
+           the gap in ~0.15s, so a fast flick still shows the line
+           sweeping to the point — it just never gets left behind */
+        cur+=diff*Math.min(1, dt*14);
+        if(Math.abs(target-cur)<0.0012) cur=target;
       }
     }
     lastT=now;
