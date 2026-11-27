@@ -16,6 +16,7 @@
      where the font CDNs hang, the site simply never opened. Local font
      files ride the same fast connection as the page itself. -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/font-anton-400.woff2" />
+<link rel="preload" as="image" href="assets/hero-walk-a.webp" fetchpriority="high" />
 <style>
 @font-face{font-family:"Anton";font-style:normal;font-weight:400;font-display:swap;src:url("assets/font-anton-400.woff2") format("woff2")}
 @font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url("assets/font-ibm-plex-mono-500.woff2") format("woff2")}
@@ -721,11 +722,11 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
     <div class="illo" aria-hidden="true">
       <span class="loop l"></span><span class="loop r"></span>
       <div class="walk-bob">
-        <img decoding="async" class="frame f-wa" fetchpriority="high" src="assets/hero-walk-a.webp" alt="" width="2640" height="864" />
-        <img decoding="async" class="frame f-wm" src="assets/hero-walk-mid.webp" alt="" width="2640" height="864" />
-        <img decoding="async" class="frame f-wb" src="assets/hero-walk-b.webp" alt="" width="2640" height="864" />
-        <img decoding="async" class="frame f-oa" src="assets/hero-walk-outline-a.webp" alt="" width="2640" height="864" />
-        <img decoding="async" class="frame f-ob" src="assets/hero-walk-outline-b.webp" alt="" width="2640" height="864" />
+        <img decoding="async" class="frame f-wa" fetchpriority="high" src="assets/hero-walk-a.webp" alt="" width="1760" height="576" />
+        <img decoding="async" class="frame f-wm" src="assets/hero-walk-mid.webp" alt="" width="1760" height="576" />
+        <img decoding="async" class="frame f-wb" src="assets/hero-walk-b.webp" alt="" width="1760" height="576" />
+        <img decoding="async" class="frame f-oa" src="assets/hero-walk-outline-a.webp" alt="" width="1760" height="576" />
+        <img decoding="async" class="frame f-ob" src="assets/hero-walk-outline-b.webp" alt="" width="1760" height="576" />
       </div>
     </div>
   </div>
@@ -1416,14 +1417,29 @@ html.reduced-motion .about-pin{position:static;height:auto;padding:64px 0}
      already moved — so while the track is anywhere near the screen the
      fill is also re-checked every frame against its real position.
      The fill is a pure function of scroll position, so it cannot lag
-     behind the screen the way a timed animation does */
-  (function sample(){
-    if(track){
-      var r=track.getBoundingClientRect(), vh=window.innerHeight;
-      if(r.bottom > -vh && r.top < vh * 2) update();
-    }
+     behind the screen the way a timed animation does. The sampler only
+     runs while the track is near the screen, though: the first version
+     looped requestAnimationFrame for the whole visit, and on a low-end
+     phone that constant work competed with scrolling itself. Scroll and
+     resize restart the sampler whenever the track comes back in range,
+     and update() also runs directly on every scroll event, so the fill
+     stays exact either way. */
+  var sampling=false;
+  function sample(){
+    if(!track){ sampling=false; return; }
+    var r=track.getBoundingClientRect(), vh=window.innerHeight;
+    if(r.bottom <= -vh || r.top >= vh * 2){ sampling=false; return; }
+    update();
     requestAnimationFrame(sample);
-  })();
+  }
+  function kickSample(){
+    if(sampling || !track) return;
+    var r=track.getBoundingClientRect(), vh=window.innerHeight;
+    if(r.bottom > -vh * 2 && r.top < vh * 3){ sampling=true; requestAnimationFrame(sample); }
+  }
+  window.addEventListener('scroll', kickSample, {passive:true});
+  window.addEventListener('resize', kickSample);
+  kickSample();
 })();
 /* Testimonials deck — Two26 behaviour: dragging the card left (or clicking
    the orange panel) advances one card; five short lines on the right edge
@@ -1563,7 +1579,7 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
   var rows=wrap.querySelectorAll('.svc2');
   var NS='http://www.w3.org/2000/svg';
   var L=0, sw=22, penScale=1.45, dots=[], built=false;
-  var cur=0, lastT=null;
+  var cur=0, lastT=null, lastBW=0, lastBH=0, lastApplied=-1, lastSY=-1;
 
   function isReduced(){
     return document.documentElement.classList.contains('reduced-motion') ||
@@ -1583,6 +1599,14 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
   function build(){
     var W=wrap.clientWidth, H=wrap.clientHeight;
     if(W<60 || H<60) return;
+    /* rebuilding is expensive (path geometry over the whole section),
+       so an unchanged layout is never rebuilt — the old code rebuilt
+       on parse, on load AND on fonts.ready, three full geometry passes
+       during opening that blocked the loader animation on slow phones.
+       Callers that know the layout's inputs changed (fonts.ready)
+       invalidate lastBW first. */
+    if(built && Math.abs(W-lastBW)<2 && Math.abs(H-lastBH)<2) return;
+    lastBW=W; lastBH=H;
     var wr=wrap.getBoundingClientRect();
     var anchors=[];
     rows.forEach(function(row){
@@ -1617,11 +1641,20 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
     for(var k=0;k<old.length;k++) old[k].remove();
     dots=[];
     anchors.forEach(function(a){
-      var best=0, bd=Infinity, steps=900;
+      /* coarse scan, then a fine pass around the winner: the old code
+         sampled 900 points per anchor (10,800 getPointAtLength calls
+         per build) — the single heaviest thing the page did */
+      var best=0, bd=Infinity, steps=160;
       for(var s=0;s<=steps;s++){
         var l=L*s/steps, q=prog.getPointAtLength(l);
         var dy=Math.abs(q.y-a.y);
         if(dy<bd){ bd=dy; best=l; }
+      }
+      var win=L/steps;
+      for(var s2=-10;s2<=10;s2++){
+        var l2=Math.max(0, Math.min(L, best + win*s2/10)), q2=prog.getPointAtLength(l2);
+        var dy2=Math.abs(q2.y-a.y);
+        if(dy2<bd){ bd=dy2; best=l2; }
       }
       var pt=prog.getPointAtLength(best);
       var c=document.createElementNS(NS,'circle');
@@ -1633,11 +1666,16 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
     });
     if(ball) ball.setAttribute('r', sw*0.52);
     built=true;
+    lastApplied=-1;
     apply(cur);
   }
 
   function apply(p){
     if(!built) return;
+    /* an unchanged progress redraws nothing: getPointAtLength and the
+       row scan below only run while the drawing point actually moves */
+    if(Math.abs(p-lastApplied)<0.0004) return;
+    lastApplied=p;
     var d=L*p;
     prog.style.strokeDashoffset=L-d;
     dots.forEach(function(dt){ dt.el.classList.toggle('on', d >= dt.at); });
@@ -1702,24 +1740,48 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
     }
     lastT=now;
     apply(cur);
-    lightVisible();
+    /* row visibility only changes when the scroll position does */
+    if(window.scrollY!==lastSY){ lastSY=window.scrollY; lightVisible(); }
   }
-  window.addEventListener('scroll', function(){ tick(performance.now()); }, {passive:true});
+  /* The drawing loop runs ONLY while the section is near the screen.
+     The first version looped requestAnimationFrame for the whole visit
+     — path geometry and layout reads on every frame, even while the
+     reader was on the hero — and on a low-end phone that saturated the
+     main thread: the loader animation stalled, scroll reveals queued
+     behind the work, and whole sections sat blank (the user's phone
+     screenshots). Now an IntersectionObserver starts the loop as the
+     section approaches and stops it when it leaves; re-entering snaps
+     the point to its target first, exactly as the old off-screen
+     behaviour did, so the line is never wrong when the section arrives. */
+  var svcNear=false, svcRunning=false, svcSnap=true;
+  function svcLoop(now){
+    if(!svcNear){ svcRunning=false; svcSnap=true; return; }
+    if(!built) build();
+    if(svcSnap){ cur=computeTarget(); svcSnap=false; lastT=null; }
+    tick(now || performance.now());
+    requestAnimationFrame(svcLoop);
+  }
+  function svcKick(){
+    if(svcNear && !svcRunning){ svcRunning=true; requestAnimationFrame(svcLoop); }
+  }
+  if('IntersectionObserver' in window){
+    var sio=new IntersectionObserver(function(en){ svcNear=en[0].isIntersecting; svcKick(); }, {rootMargin:'600px 0px 600px 0px'});
+    sio.observe(wrap);
+  } else svcNear=true;
+  window.addEventListener('scroll', svcKick, {passive:true});
   var rto=null;
   window.addEventListener('resize', function(){
-    tick(performance.now());
+    svcKick();
     clearTimeout(rto); rto=setTimeout(build, 180);
   });
   /* coming back from a case page restores the (previously hidden)
      section — rebuild the curve against the restored layout */
-  window.addEventListener('hashchange', function(){ setTimeout(build, 80); });
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ build(); });
-  window.addEventListener('load', build);
-  build();
-  (function sample(now){
-    tick(now || performance.now());
-    requestAnimationFrame(sample);
-  })(performance.now());
+  window.addEventListener('hashchange', function(){ setTimeout(function(){ build(); svcKick(); }, 80); });
+  /* fonts settling changes the service names' heights, so the anchors
+     move: invalidate the size guard and rebuild against the real layout */
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ lastBW=-1; build(); svcKick(); });
+  window.addEventListener('load', function(){ build(); svcKick(); });
+  svcKick();
 })();
 </script>
 <script>
@@ -1731,15 +1793,25 @@ document.getElementById('briefForm').addEventListener('submit', function(ev){
   var unit=0;
   try{ unit=first.getComputedTextLength(); }catch(e){}
   if(!unit) return;
-  var off=0;
+  var off=0, lastTs=null, mqVis=true;
   function reduced(){ return document.documentElement.classList.contains('reduced-motion') ||
     (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-  function step(){
-    if(!reduced()){
-      off-=1.1;
+  /* the band only animates while it is on (or near) the screen — off
+     screen the frame callback does nothing at all — and the offset is
+     time-based, so the speed is the same on a 120Hz phone as on a 60Hz
+     one and a stalled frame can never make the text jump */
+  var mqSvg=document.querySelector('.curve-svg');
+  if('IntersectionObserver' in window && mqSvg){
+    new IntersectionObserver(function(en){ mqVis=en[0].isIntersecting; }, {rootMargin:'240px'}).observe(mqSvg);
+  }
+  function step(ts){
+    if(mqVis && !reduced()){
+      if(lastTs===null) lastTs=ts||0;
+      var dt=Math.min(50, (ts||0)-lastTs); lastTs=ts||0;
+      off-=dt*0.066;
       if(off<=-unit) off+=unit;
       tp.setAttribute('startOffset', off);
-    }
+    } else lastTs=null;
     requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
